@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seat Picker - 공정하고 흥미진진한 교실 자리 바꾸기</title>
+  <meta name="description" content="교사를 위한 스마트 학급 자리 배치 및 추첨 웹앱. 학생 명렬 등록, 제약 조건 설정, 다양한 애니메이션 추첨 연출을 지원합니다.">
+  
+  <!-- Google Fonts: Outfit for English/Headers, Noto Sans KR for Korean -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  
+  <!-- Lucide Icons for modern, clean iconography -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- SheetJS (xlsx) CDN for Excel upload processing -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- Background Decorative Orbs -->
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <i data-lucide="layout-grid"></i>
+        </div>
+        <div class="logo-text">
+          <h1>Seat Picker</h1>
+          <span>스마트 교실 자리 배치 시스템</span>
+        </div>
+      </div>
+      
+      <!-- Quick Profile Management -->
+      <div class="profile-selector-container">
+        <label for="profile-select" class="sr-only">학급 프로필</label>
+        <div class="select-wrapper">
+          <i data-lucide="users" class="select-icon"></i>
+          <select id="profile-select">
+            <option value="class-1">1분반 (기본)</option>
+            <option value="class-2">2분반</option>
+            <option value="class-3">3분반</option>
+            <option value="new-profile">+ 새 학급 등록...</option>
+          </select>
+        </div>
+        <button id="btn-save-profile" class="btn btn-secondary icon-only" title="현재 학급 정보 저장">
+          <i data-lucide="save"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Step Tracker -->
+    <nav class="step-tracker">
+      <div class="step-item active" data-step="1" id="nav-step-1">
+        <div class="step-num">1</div>
+        <div class="step-label">학생 명렬 등록</div>
+      </div>
+      <div class="step-arrow"><i data-lucide="chevron-right"></i></div>
+      <div class="step-item" data-step="2" id="nav-step-2">
+        <div class="step-num">2</div>
+        <div class="step-label">좌석 구조 설정</div>
+      </div>
+      <div class="step-arrow"><i data-lucide="chevron-right"></i></div>
+      <div class="step-item" data-step="3" id="nav-step-3">
+        <div class="step-num">3</div>
+        <div class="step-label">추첨 모드 및 진행</div>
+      </div>
+      <div class="step-arrow"><i data-lucide="chevron-right"></i></div>
+      <div class="step-item" data-step="4" id="nav-step-4">
+        <div class="step-num">4</div>
+        <div class="step-label">최종 배치 결과</div>
+      </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      
+      <!-- STEP 1: Student List Input -->
+      <section id="step-section-1" class="step-section active">
+        <div class="section-grid">
+          <!-- Left Column: Input Form -->
+          <div class="card card-input">
+            <div class="card-header">
+              <h2><i data-lucide="user-plus"></i> 학생 명단 입력</h2>
+              <p>명단을 직접 입력하거나 엑셀/CSV 파일을 불러오세요.</p>
+            </div>
+            
+            <div class="card-body">
+              <!-- Excel Upload Area -->
+              <div class="upload-dropzone" id="excel-dropzone">
+                <i data-lucide="file-spreadsheet" class="upload-icon"></i>
+                <p class="upload-text">엑셀(.xlsx) 또는 CSV 파일을 드래그 앤 드롭하거나</p>
+                <label for="excel-file" class="btn btn-secondary btn-sm">
+                  파일 선택
+                  <input type="file" id="excel-file" accept=".xlsx, .xls, .csv" class="sr-only">
+                </label>
+              </div>
+              
+              <div class="divider-text">또는 직접 입력</div>
+              
+              <!-- Direct Text Area Input -->
+              <div class="form-group">
+                <label for="student-names-textarea">학생 이름 목록 (한 줄에 한 명씩 또는 공백/쉼표 구분)</label>
+                <textarea id="student-names-textarea" rows="10" placeholder="예시)&#10;1 홍길동&#10;2 이몽룡&#10;3 성춘향&#10;..."></textarea>
+              </div>
+              
+              <div class="input-actions">
+                <button id="btn-parse-names" class="btn btn-primary btn-block">
+                  <i data-lucide="check"></i> 명단 반영하기
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Student Table & Constraints -->
+          <div class="card card-list">
+            <div class="card-header">
+              <div class="header-flex">
+                <h2><i data-lucide="list-todo"></i> 등록된 학생 목록 (<span id="student-count">0</span>명)</h2>
+                <button id="btn-clear-students" class="btn btn-danger btn-xs">전체 삭제</button>
+              </div>
+            </div>
+            <div class="card-body scrollable">
+              <div class="table-wrapper">
+                <table class="student-table" id="student-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 10%">번호</th>
+                      <th style="width: 30%">이름</th>
+                      <th style="width: 20%">성별</th>
+                      <th style="width: 40%">제약 조건 설정</th>
+                    </tr>
+                  </thead>
+                  <tbody id="student-table-body">
+                    <!-- Dynamic Table Rows -->
+                    <tr class="empty-row">
+                      <td colspan="4" class="text-center text-muted">등록된 학생이 없습니다. 왼쪽에서 입력해 주세요.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card-footer">
+              <div class="constraint-legend">
+                <span><i data-lucide="pin" class="text-info icon-inline"></i> 고정석</span>
+                <span><i data-lucide="user-x" class="text-warning icon-inline"></i> 짝 지정 불가</span>
+              </div>
+              <button id="btn-go-to-step2" class="btn btn-accent">
+                다음 단계: 좌석 배치 설정 <i data-lucide="arrow-right"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: Seat Layout Setup -->
+      <section id="step-section-2" class="step-section">
+        <div class="section-grid">
+          <!-- Left Column: Config Panel -->
+          <div class="card card-config">
+            <div class="card-header">
+              <h2><i data-lucide="sliders"></i> 교실 좌석 구조 설정</h2>
+              <p>교실의 행과 열 크기를 정하고 통로나 빈자리를 터치해 지정하세요.</p>
+            </div>
+            
+            <div class="card-body">
+              <div class="row-col-inputs">
+                <div class="form-group">
+                  <label for="seat-rows">행 (가로 줄)</label>
+                  <div class="counter-input">
+                    <button class="btn btn-secondary counter-btn" data-target="seat-rows" data-action="dec">-</button>
+                    <input type="number" id="seat-rows" value="5" min="1" max="12">
+                    <button class="btn btn-secondary counter-btn" data-target="seat-rows" data-action="inc">+</button>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="seat-cols">열 (세로 줄)</label>
+                  <div class="counter-input">
+                    <button class="btn btn-secondary counter-btn" data-target="seat-cols" data-action="dec">-</button>
+                    <input type="number" id="seat-cols" value="6" min="1" max="12">
+                    <button class="btn btn-secondary counter-btn" data-target="seat-cols" data-action="inc">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Desk Layout Preset Options -->
+              <div class="form-group layout-presets">
+                <label>배치 템플릿</label>
+                <div class="preset-buttons">
+                  <button class="btn btn-outline btn-sm active" data-preset="grid">일반 바둑판형</button>
+                  <button class="btn btn-outline btn-sm" data-preset="rows-2">2분단 (짝꿍)</button>
+                  <button class="btn btn-outline btn-sm" data-preset="groups-4">4인 모둠형</button>
+                  <button class="btn btn-outline btn-sm" data-preset="u-shape">U자형 배치</button>
+                </div>
+              </div>
+
+              <!-- General Stats -->
+              <div class="layout-stats">
+                <div class="stat-item">
+                  <span class="stat-label">총 책상 수</span>
+                  <span class="stat-value" id="stat-total-desks">30</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">실제 좌석 (추첨 가능)</span>
+                  <span class="stat-value text-accent" id="stat-active-seats">30</span>
+                </div>
+                <div class="stat-item">
+                  <span class="stat-label">배치할 학생 수</span>
+                  <span class="stat-value text-info" id="stat-student-count">0</span>
+                </div>
+              </div>
+              
+              <div id="layout-alert" class="alert alert-warning" style="display: none;">
+                <i data-lucide="alert-triangle"></i> 좌석 수가 배치할 학생 수보다 적습니다!
+              </div>
+            </div>
+            
+            <div class="card-footer footer-between">
+              <button id="btn-back-to-step1" class="btn btn-secondary">
+                <i data-lucide="arrow-left"></i> 이전 단계
+              </button>
+              <button id="btn-go-to-step3" class="btn btn-accent">
+                다음 단계: 추첨 시작 <i data-lucide="arrow-right"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive Seat Grid Config -->
+          <div class="card card-grid-setup">
+            <div class="card-header">
+              <div class="header-flex">
+                <h2><i data-lucide="grid"></i> 교실 좌석 평면도</h2>
+                <div class="grid-legend">
+                  <span class="legend-item"><span class="box seat-active"></span> 일반석</span>
+                  <span class="legend-item"><span class="box seat-disabled"></span> 통로/빈자리 (클릭하여 토글)</span>
+                </div>
+              </div>
+            </div>
+            
+            <div class="card-body centered-content">
+              <div class="classroom-container">
+                <div class="teacher-desk">교 탁 (칠판 방향)</div>
+                <!-- Interactive grid container -->
+                <div class="interactive-grid" id="interactive-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: Draw Modes & Animation -->
+      <section id="step-section-3" class="step-section">
+        <!-- Choose Draw Mode Sub-view -->
+        <div id="draw-mode-selection" class="sub-view active">
+          <div class="view-header text-center">
+            <h2>어떤 방식으로 좌석을 추첨할까요?</h2>
+            <p>추첨을 진행할 모드를 선택해 주세요. 긴장감 넘치는 애니메이션 효과가 제공됩니다.</p>
+          </div>
+          
+          <div class="mode-cards-grid">
+            <!-- Mode 1: Fast Random Draw -->
+            <div class="mode-card" data-mode="instant">
+              <div class="mode-icon"><i data-lucide="zap"></i></div>
+              <h3>즉시 무작위 배치</h3>
+              <p>대기 시간 없이 즉각적으로 모든 자리를 한 번에 무작위로 추첨하여 배치합니다. 빠른 확인이 필요할 때 좋습니다.</p>
+              <span class="mode-badge">강력 추천</span>
+            </div>
+
+            <!-- Mode 2: Sequential Reveal -->
+            <div class="mode-card" data-mode="sequential">
+              <div class="mode-icon"><i data-lucide="play-circle"></i></div>
+              <h3>순차 순위 추첨</h3>
+              <p>학생 이름을 한 명씩 무작위로 추출하여 해당 학생의 자리를 번쩍이는 연출과 함께 순서대로 하나씩 채워나갑니다.</p>
+              <span class="mode-badge secondary">몰입도 높음</span>
+            </div>
+
+            <!-- Mode 3: Roulette / Wheel -->
+            <div class="mode-card" data-mode="roulette">
+              <div class="mode-icon"><i data-lucide="compass"></i></div>
+              <h3>럭키 룰렛 돌리기</h3>
+              <p>학생들의 이름이 적힌 대형 회전 판(룰렛)이 빠르게 돌아가며 당첨자를 선정하고 자리를 매칭하는 흥미진진한 방식입니다.</p>
+              <span class="mode-badge accent">인기</span>
+            </div>
+
+            <!-- Mode 4: Card Flip -->
+            <div class="mode-card" data-mode="cards">
+              <div class="mode-icon"><i data-lucide="copy"></i></div>
+              <h3>미스터리 카드 뒤집기</h3>
+              <p>화면에 좌석 번호가 적힌 미지의 카드가 진열되며, 대표 학생이나 교사가 카드를 클릭해 숨겨진 이름을 하나씩 확인합니다.</p>
+              <span class="mode-badge info">이벤트용</span>
+            </div>
+          </div>
+          
+          <div class="view-footer text-center">
+            <button id="btn-back-to-step2" class="btn btn-secondary">
+              <i data-lucide="arrow-left"></i> 이전 단계로
+            </button>
+          </div>
+        </div>
+
+        <!-- Drawing Animation Screen Sub-view -->
+        <div id="draw-animation-screen" class="sub-view">
+          <div class="animation-header">
+            <div class="draw-title-info">
+              <h2 id="draw-mode-title">순차 추첨 진행 중...</h2>
+              <div class="progress-bar-container">
+                <div class="progress-bar-fill" id="draw-progress-fill" style="width: 0%"></div>
+              </div>
+              <div class="draw-counter-text">추첨 완료: <span id="draw-progress-count">0</span> / <span id="draw-total-count">0</span> 명</div>
+            </div>
+            <div class="draw-actions">
+              <button id="btn-draw-play-pause" class="btn btn-primary">
+                <i data-lucide="pause"></i> 일시정지
+              </button>
+              <button id="btn-draw-skip" class="btn btn-secondary">
+                <i data-lucide="chevrons-right"></i> 즉시 완료
+              </button>
+            </div>
+          </div>
+
+          <!-- Giant Interactive Draw Center Canvas/Animation Board -->
+          <div class="draw-board-layout">
+            <!-- Left Side: Visualizer Area (Roulette / Active Slot / Card Grid) -->
+            <div class="draw-visualizer-panel card">
+              <div class="visualizer-content" id="visualizer-content">
+                <!-- Dynamic renderer for Roulette, Slot Machine, Cards, etc. -->
+                <div id="spinner-container" class="spinner-container">
+                  <div class="spinner-pointer">▼</div>
+                  <canvas id="roulette-canvas" width="450" height="450"></canvas>
+                </div>
+                
+                <div id="slot-machine-container" class="slot-container" style="display: none;">
+                  <div class="slot-reel">
+                    <div class="slot-item active" id="slot-active-text">이름 준비</div>
+                  </div>
+                  <div class="slot-lever-handle"></div>
+                </div>
+
+                <div id="cards-grid-container" class="cards-grid" style="display: none;">
+                  <!-- Dynamically populated cards -->
+                </div>
+
+                <div id="instant-start-view" class="instant-view" style="display: none;">
+                  <div class="instant-circle">
+                    <i data-lucide="zap"></i>
+                  </div>
+                  <button id="btn-trigger-instant" class="btn btn-accent btn-lg">모두 한번에 추첨 시작!</button>
+                </div>
+              </div>
+              
+              <!-- Spotlight overlay or active announcer -->
+              <div class="announcer-bar" id="announcer-bar">
+                <div class="announcer-label">현재 선정된 학생</div>
+                <div class="announcer-name" id="announcer-name">대기 중...</div>
+                <div class="announcer-target-seat" id="announcer-seat">배정될 좌석: -</div>
+              </div>
+            </div>
+
+            <!-- Right Side: Real-time Seat Fill Status -->
+            <div class="draw-grid-panel card">
+              <div class="card-header">
+                <h3><i data-lucide="layout"></i> 현재 자리 배치 현황</h3>
+              </div>
+              <div class="card-body centered-content">
+                <div class="classroom-container scale-down">
+                  <div class="teacher-desk">교 탁</div>
+                  <div class="interactive-grid drawing-grid" id="drawing-grid"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: Final Results & Actions -->
+      <section id="step-section-4" class="step-section">
+        <div class="results-header-actions">
+          <div class="title-details">
+            <h2>🎉 자리 배치 완료!</h2>
+            <p>선택된 제약 조건을 반영한 새로운 자리 배치가 완료되었습니다.</p>
+          </div>
+          
+          <div class="button-group">
+            <button id="btn-export-image" class="btn btn-primary">
+              <i data-lucide="download"></i> 이미지로 저장
+            </button>
+            <button id="btn-print-layout" class="btn btn-secondary">
+              <i data-lucide="printer"></i> 인쇄하기
+            </button>
+            <button id="btn-redraw" class="btn btn-danger">
+              <i data-lucide="refresh-cw"></i> 다시 뽑기
+            </button>
+          </div>
+        </div>
+
+        <div class="results-layout-grid">
+          <!-- Left Column: Final Visual Classroom Map (Editable via Drag & Drop) -->
+          <div class="card result-grid-card">
+            <div class="card-header header-between">
+              <h3><i data-lucide="check-square"></i> 완성된 좌석표 (드래그하여 이름 교환 가능)</h3>
+              <span class="info-tip"><i data-lucide="info"></i> 학생의 이름을 다른 학생 위로 드래그하면 자리가 바뀝니다.</span>
+            </div>
+            <div class="card-body centered-content">
+              <div class="classroom-container printable-area" id="printable-seat-layout">
+                <div class="teacher-desk">교 탁 (칠판)</div>
+                <div class="interactive-grid final-grid" id="final-result-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Stats and History / Actions -->
+          <div class="card result-sidebar-card">
+            <div class="card-header">
+              <h3><i data-lucide="bar-chart-2"></i> 배치 통계 및 히스토리</h3>
+            </div>
+            
+            <div class="card-body">
+              <div class="stat-summary-boxes">
+                <div class="stat-box">
+                  <div class="stat-num text-accent" id="res-total-students">0</div>
+                  <div class="stat-lbl">배치 인원</div>
+                </div>
+                <div class="stat-box">
+                  <div class="stat-num text-info" id="res-empty-seats">0</div>
+                  <div class="stat-lbl">빈 좌석</div>
+                </div>
+              </div>
+
+              <!-- History or Notes -->
+              <div class="history-list-section">
+                <h4><i data-lucide="history"></i> 이전 배치 비교 (연속 앉기 검사)</h4>
+                <p class="small text-muted">이전 회차 결과가 로컬에 있는 경우 동일 위치 중복 배치를 경고합니다.</p>
+                <div class="history-comparison-status success" id="history-compare-alert">
+                  <i data-lucide="check-circle"></i> 이전 배치 대비 같은 자리에 연속 배정된 학생이 없습니다.
+                </div>
+              </div>
+
+              <!-- Manual seat swapping instructions -->
+              <div class="swap-instruction-box">
+                <h4>자리가 마음에 들지 않으시나요?</h4>
+                <p>1. 임의의 학생 좌석을 꾹 누르고 드래그합니다.<br>
+                   2. 바꾸고 싶은 대상 학생의 좌석에 올려놓습니다.<br>
+                   3. 두 학생의 좌석이 안전하게 교체됩니다.</p>
+              </div>
+            </div>
+            
+            <div class="card-footer">
+              <button id="btn-save-as-history" class="btn btn-success btn-block">
+                <i data-lucide="history"></i> 이 배치를 역사 기록에 저장
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer-bar">
+      <p>&copy; 2026 Seat Picker. Designed for Teachers.</p>
+    </footer>
+  </div>
+
+  <!-- Dialog for setting constraints -->
+  <div class="dialog-backdrop" id="constraint-dialog" style="display: none;">
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <h3 id="constraint-dialog-title">성춘향 학생 제약 조건 설정</h3>
+        <button class="btn-dialog-close" id="btn-close-dialog">&times;</button>
+      </div>
+      <div class="dialog-body">
+        <!-- 1. Pin seat constraint -->
+        <div class="dialog-form-group">
+          <label class="form-check-label">
+            <input type="checkbox" id="chk-pin-seat">
+            <strong>특정 자리에 고정하기 (고정석 지정)</strong>
+          </label>
+          <div class="dialog-sub-control" id="pin-seat-selector-wrapper" style="display: none;">
+            <label for="select-pin-seat">고정할 자리 선택:</label>
+            <select id="select-pin-seat">
+              <!-- Dynamically populated seats -->
+            </select>
+          </div>
+        </div>
+
+        <hr class="dialog-divider">
+
+        <!-- 2. Bad partner constraint -->
+        <div class="dialog-form-group">
+          <label class="form-check-label">
+            <input type="checkbox" id="chk-avoid-partner">
+            <strong>특정 학생과 짝꿍 방지 (양옆/앞뒤 이웃 금지)</strong>
+          </label>
+          <div class="dialog-sub-control" id="avoid-partner-selector-wrapper" style="display: none;">
+            <label for="select-avoid-partners">이 학생 옆에 앉지 않기:</label>
+            <select id="select-avoid-partners" class="multi-select" multiple size="5">
+              <!-- Dynamically populated student list -->
+            </select>
+            <span class="control-help">Ctrl키를 누른 채 클릭하여 복수 선택 가능</span>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-footer">
+        <button id="btn-cancel-constraint" class="btn btn-secondary">취소</button>
+        <button id="btn-save-constraint" class="btn btn-accent">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JavaScript Application Entry -->
+  <script src="app.js"></script>
+</body>
+</html>
